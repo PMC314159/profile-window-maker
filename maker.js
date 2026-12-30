@@ -1,8 +1,23 @@
-import { defaultSections, defaultCoverPosition, sectionName, pictureHint, defaultTheme, themeColor, accountTitle, profileMarkup, connectProfile, exportProfile } from "./site.js?v=5";
+import { defaultSections, defaultCoverPosition, sectionName, pictureHint, defaultTheme, themeColor, accountTitle, profileMarkup, connectProfile, exportProfile } from "./site.js?v=6";
 
 const $ = (id) => document.getElementById(id);
+const starterList = [
+  "MCU**토니 스타크**",
+  "괴담에 떨어져도 출근을 해야 하는구나**브라운**",
+  "닌자고**콜**",
+  "순정철학논고**프로이트**",
+  "오사카 환상선**백산**",
+  "원피스**샹크스**",
+  "은혼**오키타 소고**",
+  "전지적 독자 시점**한수영**",
+  "주술회전**고죠 사토루**",
+  "포켓몬스터 스칼렛 · 바이올렛**시유**",
+  "하이큐!!**코즈메 켄마**",
+  "해리 포터**톰 마볼로 리들**",
+  "화산귀환**당보**",
+].join("\n");
 const draft = {
-  account: "", theme: defaultTheme, target: "profile", cover: "", text: {}, pictures: [],
+  account: "", theme: defaultTheme, target: "profile", cover: "", text: { list: starterList }, pictures: [],
   sections: defaultSections.map((section) => ({ ...section })), coverPosition: { ...defaultCoverPosition }, menuLayout: "side",
 };
 const fontPath = "./assets/pixelify-sans.woff2";
@@ -49,8 +64,8 @@ async function restoreDraft() {
     });
     const saved = await transaction("readonly", (store) => store.get("current"));
     if (saved) {
-      const { title, account = title === "성향글" ? "" : (title || ""), ...fields } = saved;
-      Object.assign(draft, fields, { account });
+      const { title, account = title === "성향글" ? "" : (title || ""), text, ...fields } = saved;
+      Object.assign(draft, fields, { account, text: { ...draft.text, ...text } });
     }
     $("save-status").textContent = saved ? "이 브라우저에 저장됨" : "자동 저장";
   } catch {
@@ -193,6 +208,14 @@ function buildSections(openIds = new Set(["home"])) {
         draft.text[id] = input.value;
         update(id);
       });
+      if (id === "list") {
+        const guide = document.createElement("p");
+        guide.id = "list-format-help";
+        guide.className = "help";
+        guide.textContent = "한 줄에 작품명**인물명** 형식으로 적으면 작품명과 인물명이 두 줄로 표시돼요.";
+        input.setAttribute("aria-describedby", guide.id);
+        body.append(guide);
+      }
       body.append(input);
     }
     summary.addEventListener("click", () => {
@@ -289,7 +312,7 @@ async function readAsset(path) {
 
 async function loadExportCSS() {
   const [css, font, legal] = await Promise.all([
-    readAsset("./site.css?v=5").then((response) => response.text()),
+    readAsset("./site.css?v=6").then((response) => response.text()),
     readAsset(fontPath).then((response) => response.blob()).then(dataURL),
     readAsset(legalPath).then((response) => response.text()),
   ]);

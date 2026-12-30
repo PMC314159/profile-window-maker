@@ -29,6 +29,32 @@ export function themeColor(value) {
   return /^#[0-9a-f]{6}$/i.test(value) ? value : defaultTheme;
 }
 
+function listMarkup(value) {
+  const lines = value.split("\n");
+  const pairs = lines.map((line) => line.match(/^(.+?)\*\*([^*]+)\*\*\s*$/));
+  if (!pairs.some(Boolean)) return "";
+
+  const blocks = [];
+  let rows = [];
+  function appendRows() {
+    if (rows.length) blocks.push(`<dl>${rows.join("")}</dl>`);
+    rows = [];
+  }
+
+  for (const [index, line] of lines.entries()) {
+    if (!line.trim()) continue;
+    const pair = pairs[index];
+    if (pair) {
+      rows.push(`<div class="profile-list-row"><dt>${escapeHTML(pair[1].trim())}</dt><dd>${escapeHTML(pair[2].trim())}</dd></div>`);
+    } else {
+      appendRows();
+      blocks.push(`<p class="profile-copy">${escapeHTML(line)}</p>`);
+    }
+  }
+  appendRows();
+  return `<div class="profile-list" role="region" aria-label="작품과 인물 목록" tabindex="0">${blocks.join("")}</div>`;
+}
+
 export function profileMarkup(draft, guidance = false) {
   const title = accountTitle(draft);
   const titleText = escapeHTML(title || (guidance ? "@username" : ""));
@@ -53,9 +79,9 @@ export function profileMarkup(draft, guidance = false) {
     const { id, hint = "" } = section;
     const name = escapeHTML(sectionName(section));
     const value = draft.text[id]?.trim() || "";
-    const body = id === "pictures"
-      ? (gallery ? `<div class="gallery">${gallery}</div>` : `<p class="profile-empty">${emptyGallery}</p>`)
-      : `<p class="profile-copy${value ? "" : " profile-empty"}">${escapeHTML(value || (guidance ? hint : ""))}</p>`;
+    let body = `<p class="profile-copy${value ? "" : " profile-empty"}">${escapeHTML(value || (guidance ? hint : ""))}</p>`;
+    if (id === "pictures") body = gallery ? `<div class="gallery">${gallery}</div>` : `<p class="profile-empty">${emptyGallery}</p>`;
+    if (id === "list") body = listMarkup(value) || body;
     return `<section class="profile-panel" id="page-${id}" aria-labelledby="heading-${id}" hidden><h2 id="heading-${id}">${name}</h2>${body}</section>`;
   }).join("");
 

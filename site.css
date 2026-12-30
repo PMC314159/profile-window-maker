@@ -164,6 +164,20 @@ button { cursor: pointer; }
 }
 .profile-copy, .profile-empty { margin: 0; font-size: 14px; line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; }
 .profile-empty { color: var(--muted); }
+.profile-list {
+  max-height: clamp(240px, 56vh, 440px);
+  overflow: auto;
+  scrollbar-gutter: stable;
+  padding-inline-end: 10px;
+  overflow-wrap: anywhere;
+}
+.profile-list dl, .profile-list dd { margin: 0; }
+.profile-list-row { padding: 13px 0; }
+.profile-list-row:first-child { padding-top: 3px; }
+.profile-list-row + .profile-list-row { border-top: 1px solid var(--soft-line); }
+.profile-list dt { color: var(--muted); font-size: 13px; line-height: 1.45; }
+.profile-list dd { margin-top: 3px; font-size: clamp(16px, 2.7vw, 20px); font-weight: 700; line-height: 1.4; }
+.profile-list > p { margin: 8px 0; }
 .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 100px), 1fr)); gap: 10px; }
 .picture-tile { overflow: hidden; aspect-ratio: 1; padding: 0; border: 1px solid var(--line); border-radius: 5px; background: var(--frame); }
 .picture-tile img { display: block; width: 100%; height: 100%; object-fit: cover; }
