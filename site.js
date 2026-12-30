@@ -32,6 +32,7 @@ export function themeColor(value) {
 export function profileMarkup(draft, guidance = false) {
   const title = accountTitle(draft);
   const titleText = escapeHTML(title || (guidance ? "@username" : ""));
+  const topMenu = draft.menuLayout === "top";
   const { x, y, zoom } = draft.coverPosition;
   const cover = draft.cover ? `<img class="profile-cover" src="${escapeHTML(draft.cover)}" alt="메인 일러스트" draggable="false" style="--cover-x:${x}%;--cover-y:${y}%;--cover-scale:${zoom / 100}">` : "";
   const tab = (section) => {
@@ -40,6 +41,8 @@ export function profileMarkup(draft, guidance = false) {
   };
   const home = draft.sections.find(({ id }) => id === "home");
   const categories = draft.sections.filter(({ id }) => id !== "home");
+  const menu = (items, style) => items.length
+    ? `<nav class="profile-tabs ${style}" aria-label="성향글 카테고리">${items.map(tab).join("")}</nav>` : "";
   const pictures = categories.find(({ id }) => id === "pictures");
   const gallery = (pictures ? draft.pictures : []).map(({ src, credit }, index) => {
     const number = index + 1;
@@ -58,9 +61,15 @@ export function profileMarkup(draft, guidance = false) {
 
   return `<article class="profile-window" aria-label="${escapeHTML(title || "성향글")}">
     <header class="profile-title"><span class="window-icon" aria-hidden="true"></span><strong${title ? "" : ' class="account-placeholder"'}>${titleText}</strong><span class="window-marks" aria-hidden="true"><i>−</i><i>□</i><i>×</i></span></header>
-    <div class="profile-stage">
-      ${home ? `<section class="profile-panel profile-home" id="page-home" aria-label="${escapeHTML(sectionName(home))}" hidden>${cover}</section>${tab(home)}` : ""}
-      ${categories.length ? `<nav class="profile-tabs" aria-label="성향글 카테고리">${categories.map(tab).join("")}</nav><div class="profile-content">${panels}</div>` : ""}
+    ${topMenu ? menu(draft.sections, "profile-tabs-top") : ""}
+    <div class="profile-stage${topMenu ? " profile-stage-top" : ""}${cover ? " has-cover" : ""}">
+      ${cover ? `<div class="profile-backdrop">${cover}</div>` : ""}
+      ${!topMenu && home ? tab(home) : ""}
+      ${!topMenu ? menu(categories, "profile-tabs-side") : ""}
+      <div class="profile-content">
+        ${home ? `<section class="profile-panel profile-home" id="page-home" aria-label="${escapeHTML(sectionName(home))}" hidden></section>` : ""}
+        ${panels}
+      </div>
     </div>
     <dialog class="picture-dialog" aria-label="일러스트 크게 보기">
       <header><span>${pictures ? escapeHTML(sectionName(pictures)) : ""}</span><form method="dialog"><button type="submit" aria-label="닫기" autofocus>×</button></form></header>

@@ -1,9 +1,9 @@
-import { defaultSections, defaultCoverPosition, sectionName, pictureHint, defaultTheme, themeColor, accountTitle, profileMarkup, connectProfile, exportProfile } from "./site.js?v=4";
+import { defaultSections, defaultCoverPosition, sectionName, pictureHint, defaultTheme, themeColor, accountTitle, profileMarkup, connectProfile, exportProfile } from "./site.js?v=5";
 
 const $ = (id) => document.getElementById(id);
 const draft = {
   account: "", theme: defaultTheme, target: "profile", cover: "", text: {}, pictures: [],
-  sections: defaultSections.map((section) => ({ ...section })), coverPosition: { ...defaultCoverPosition },
+  sections: defaultSections.map((section) => ({ ...section })), coverPosition: { ...defaultCoverPosition }, menuLayout: "side",
 };
 const fontPath = "./assets/pixelify-sans.woff2";
 const legalPath = "./assets/OFL-Pixelify-Sans.txt";
@@ -179,24 +179,11 @@ function buildSections(openIds = new Set(["home"])) {
       $("add-section").focus();
       update();
     });
-    if (id === "home") {
-      body.insertAdjacentHTML("beforeend", `<div class="cover-controls">
-        <span>메인 일러스트</span>
-        <div><label class="control file-control" for="cover-input">이미지 선택</label>
-          <input id="cover-input" type="file" class="visually-hidden" accept="image/jpeg,image/png,image/webp,image/gif">
-          <button type="button" id="remove-cover" class="text-control">제거</button></div>
-      </div>
-      <div id="cover-position" class="cover-position" hidden>
-        <label>가로 위치<input id="cover-x" type="range" min="0" max="100"></label>
-        <label>세로 위치<input id="cover-y" type="range" min="0" max="100"></label>
-        <label>확대·축소<input id="cover-zoom" type="range" min="100" max="200"></label>
-        <p class="help">이미지가 딱 맞는 방향은 확대하면 더 옮길 수 있어요.</p>
-      </div>`);
-    } else if (id === "pictures") {
+    if (id === "pictures") {
       body.insertAdjacentHTML("beforeend", `<p class="help">${pictureHint}</p>
         <div class="upload-row"><label class="control file-control" for="picture-input">일러스트 추가</label><input id="picture-input" class="visually-hidden" type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif"></div>
         <div id="picture-settings" class="picture-settings"></div>`);
-    } else {
+    } else if (id !== "home") {
       const input = document.createElement("textarea");
       input.setAttribute("aria-label", `${sectionName(category)} 본문`);
       input.placeholder = hint || "여기에 내용을 적어주세요.";
@@ -223,7 +210,7 @@ function buildSections(openIds = new Set(["home"])) {
   $("section-type").replaceChildren(...options);
   $("section-type").hidden = options.length === 1;
   drawPictureSettings();
-  connectImageEditor();
+  $("picture-input")?.addEventListener("change", (event) => { void importImages(event.target, false); });
 }
 
 function openSections() {
@@ -231,7 +218,6 @@ function openSections() {
 }
 
 function showCoverControls() {
-  if (!$("cover-position")) return;
   $("cover-position").hidden = !draft.cover;
   $("remove-cover").hidden = !draft.cover;
   for (const key of ["x", "y", "zoom"]) $(`cover-${key}`).value = draft.coverPosition[key];
@@ -245,8 +231,6 @@ function paintCoverPosition(image) {
 }
 
 function connectImageEditor() {
-  $("picture-input")?.addEventListener("change", (event) => { void importImages(event.target, false); });
-  if (!$("cover-input")) return;
   $("cover-input").addEventListener("change", (event) => { void importImages(event.target, true); });
   $("remove-cover").addEventListener("click", () => {
     if (preparingImages) return;
@@ -254,16 +238,13 @@ function connectImageEditor() {
     draft.coverPosition = { ...defaultCoverPosition };
     showCoverControls();
     $("cover-input").focus();
-    update("home");
+    update();
   });
   for (const key of ["x", "y", "zoom"]) {
     $(`cover-${key}`).addEventListener("input", (event) => {
       draft.coverPosition[key] = event.target.valueAsNumber;
-      if (activePage !== "home") update("home");
-      else {
-        paintCoverPosition($("preview").querySelector(".profile-cover"));
-        void saveDraft();
-      }
+      paintCoverPosition($("preview").querySelector(".profile-cover"));
+      void saveDraft();
     });
   }
   showCoverControls();
@@ -292,7 +273,7 @@ async function importImages(input, isCover) {
     }
     showCoverControls();
     drawPictureSettings();
-    update(isCover ? "home" : "pictures");
+    update(isCover ? activePage : "pictures");
     notice(failures.length ? `${failures.length}개 이미지를 추가하지 못했어요. ${failures[0]}` : "");
   } finally {
     preparingImages = false;
@@ -308,7 +289,7 @@ async function readAsset(path) {
 
 async function loadExportCSS() {
   const [css, font, legal] = await Promise.all([
-    readAsset("./site.css?v=4").then((response) => response.text()),
+    readAsset("./site.css?v=5").then((response) => response.text()),
     readAsset(fontPath).then((response) => response.blob()).then(dataURL),
     readAsset(legalPath).then((response) => response.text()),
   ]);
@@ -374,10 +355,16 @@ function connectPublish(sdk) {
 const exportLoading = loadExportCSS().catch(() => null);
 await restoreDraft();
 buildSections();
+connectImageEditor();
 $("account-name").value = draft.account;
 $("theme-color").value = themeColor(draft.theme);
 document.documentElement.style.setProperty("--accent", $("theme-color").value);
 $("target").value = draft.target;
+$("menu-layout").value = draft.menuLayout;
+$("menu-layout").addEventListener("change", (event) => {
+  draft.menuLayout = event.target.value;
+  update();
+});
 $("add-section").addEventListener("click", () => {
   if (preparingImages) return;
   const kind = $("section-type").value;

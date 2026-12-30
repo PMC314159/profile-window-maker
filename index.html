@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f1f4fb">
   <title>성향글 메이커</title>
-  <link rel="stylesheet" href="./site.css?v=4">
-  <link rel="stylesheet" href="./maker.css?v=4">
-  <script type="module" src="./maker.js?v=4"></script>
+  <link rel="stylesheet" href="./site.css?v=5">
+  <link rel="stylesheet" href="./maker.css?v=5">
+  <script type="module" src="./maker.js?v=5"></script>
 </head>
 <body>
   <main class="maker">
@@ -30,7 +30,28 @@
               <label for="theme-color">테마색</label>
               <input id="theme-color" type="color" value="#586f9d">
             </div>
+            <label for="menu-layout">카테고리 배치</label>
+            <select id="menu-layout">
+              <option value="side">왼쪽 세로</option>
+              <option value="top">상단 가로</option>
+            </select>
           </div>
+          <details id="artwork-settings" open>
+            <summary>공통 일러스트</summary>
+            <div class="section-body">
+              <div class="cover-controls">
+                <label class="control file-control" for="cover-input">이미지 선택</label>
+                <input id="cover-input" type="file" class="visually-hidden" accept="image/jpeg,image/png,image/webp,image/gif">
+                <button type="button" id="remove-cover" class="text-control" hidden>제거</button>
+              </div>
+              <div id="cover-position" class="cover-position" hidden>
+                <label>가로 위치<input id="cover-x" type="range" min="0" max="100"></label>
+                <label>세로 위치<input id="cover-y" type="range" min="0" max="100"></label>
+                <label>확대·축소<input id="cover-zoom" type="range" min="100" max="200"></label>
+                <p class="help">이미지가 딱 맞는 방향은 확대하면 더 옮길 수 있어요.</p>
+              </div>
+            </div>
+          </details>
           <div id="sections"></div>
           <div class="section-actions">
             <select id="section-type" aria-label="추가할 카테고리 종류" hidden></select>

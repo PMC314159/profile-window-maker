@@ -63,15 +63,18 @@ fieldset { min-width: 0; padding: 0; margin: 0; border: 0; }
 .file-control:has(+ input:focus-visible) { outline: 2px solid var(--primary); outline-offset: 3px; }
 #sections { display: grid; gap: 5px; padding: 0 12px 11px; }
 details { min-width: 0; }
-#sections details { border: 1px solid var(--soft-line); border-radius: 5px; background: var(--paper); }
+#sections details, #artwork-settings { border: 1px solid var(--soft-line); border-radius: 5px; background: var(--paper); }
+#artwork-settings { margin: 0 12px 8px; }
+#artwork-settings summary { font-size: 13px; font-weight: 700; }
+#artwork-settings .cover-controls { justify-content: start; margin-top: 0; }
 summary { display: flex; align-items: center; gap: 8px; min-height: 35px; padding: 6px 9px; list-style: none; cursor: pointer; }
 summary::-webkit-details-marker { display: none; }
 summary::before { content: ""; width: 7px; height: 7px; transform: rotate(-45deg); border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); }
 details[open] > summary::before { transform: rotate(45deg); }
 #sections summary { font: 19px/1 var(--pixel); }
-#sections details[open] > summary { background: var(--tint); border-bottom: 1px solid var(--soft-line); }
+#sections details[open] > summary, #artwork-settings[open] > summary { background: var(--tint); border-bottom: 1px solid var(--soft-line); }
 .section-body { display: grid; gap: 7px; padding: 9px; }
-input:not([type=file],[type=color],[type=range]), textarea, .section-actions select { width: 100%; min-width: 0; padding: 8px 9px; border: 1px solid var(--line); border-radius: 4px; background: #fff; font: inherit; font-size: 13px; color: inherit; }
+input:not([type=file],[type=color],[type=range]), textarea, select { width: 100%; min-width: 0; padding: 8px 9px; border: 1px solid var(--line); border-radius: 4px; background: #fff; font: inherit; font-size: 13px; color: inherit; }
 textarea { min-height: 91px; resize: vertical; line-height: 1.55; }
 textarea::placeholder, input::placeholder { color: var(--muted); opacity: 1; }
 .help { margin: 0; font-size: 12px; line-height: 1.55; color: var(--muted); }
