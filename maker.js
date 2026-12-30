@@ -1,7 +1,10 @@
-import { sections, pictureHint, defaultTheme, themeColor, accountTitle, profileMarkup, connectProfile, exportProfile } from "./site.js?v=2";
+import { defaultSections, defaultCoverPosition, sectionName, pictureHint, defaultTheme, themeColor, accountTitle, profileMarkup, connectProfile, exportProfile } from "./site.js?v=4";
 
 const $ = (id) => document.getElementById(id);
-const draft = { account: "", theme: defaultTheme, target: "profile", cover: "", text: {}, pictures: [] };
+const draft = {
+  account: "", theme: defaultTheme, target: "profile", cover: "", text: {}, pictures: [],
+  sections: defaultSections.map((section) => ({ ...section })), coverPosition: { ...defaultCoverPosition },
+};
 const fontPath = "./assets/pixelify-sans.woff2";
 const legalPath = "./assets/OFL-Pixelify-Sans.txt";
 const naruSDK = import("https://sdk.naru.pub/sdk/1.2.0/handoff.js").catch(() => null);
@@ -109,7 +112,9 @@ async function readImage(file) {
 }
 
 function drawPictureSettings() {
-  $("picture-settings").replaceChildren(...draft.pictures.map((picture, index) => {
+  const list = $("picture-settings");
+  if (!list) return;
+  list.replaceChildren(...draft.pictures.map((picture, index) => {
     const row = document.createElement("div");
     row.className = "picture-setting";
     const thumb = new Image();
@@ -140,27 +145,61 @@ function drawPictureSettings() {
   }));
 }
 
-function buildSections() {
-  for (const { id, name, hint } of sections) {
+function buildSections(openIds = new Set(["home"])) {
+  const container = $("sections");
+  container.replaceChildren();
+  for (const category of draft.sections) {
+    const { id, hint } = category;
     const section = document.createElement("details");
-    section.open = id === "home";
-    section.innerHTML = `<summary lang="en">${name}</summary><div class="section-body"></div>`;
+    section.dataset.page = id;
+    section.open = openIds.has(id);
+    section.innerHTML = `<summary></summary><div class="section-body"><div class="category-heading">
+      <input type="text" aria-label="카테고리 제목" maxlength="60">
+      <button type="button" class="text-control remove-section">카테고리 삭제</button>
+    </div></div>`;
+    const summary = section.firstElementChild;
     const body = section.lastElementChild;
+    const heading = body.querySelector("input");
+    const remove = body.querySelector(".remove-section");
+    summary.textContent = sectionName(category);
+    heading.value = category.name;
+    heading.addEventListener("input", () => {
+      category.name = heading.value;
+      summary.textContent = sectionName(category);
+      body.querySelector("textarea")?.setAttribute("aria-label", `${sectionName(category)} 본문`);
+      update(id);
+    });
+    remove.addEventListener("click", () => {
+      if (preparingImages) return;
+      if (draft.text[id]?.trim() && !confirm(`‘${sectionName(category)}’ 카테고리와 본문을 삭제할까요?`)) return;
+      const opened = openSections();
+      draft.sections.splice(draft.sections.indexOf(category), 1);
+      delete draft.text[id];
+      buildSections(opened);
+      $("add-section").focus();
+      update();
+    });
     if (id === "home") {
-      body.innerHTML = `<div class="cover-controls">
+      body.insertAdjacentHTML("beforeend", `<div class="cover-controls">
         <span>메인 일러스트</span>
         <div><label class="control file-control" for="cover-input">이미지 선택</label>
           <input id="cover-input" type="file" class="visually-hidden" accept="image/jpeg,image/png,image/webp,image/gif">
           <button type="button" id="remove-cover" class="text-control">제거</button></div>
-      </div>`;
+      </div>
+      <div id="cover-position" class="cover-position" hidden>
+        <label>가로 위치<input id="cover-x" type="range" min="0" max="100"></label>
+        <label>세로 위치<input id="cover-y" type="range" min="0" max="100"></label>
+        <label>확대·축소<input id="cover-zoom" type="range" min="100" max="200"></label>
+        <p class="help">이미지가 딱 맞는 방향은 확대하면 더 옮길 수 있어요.</p>
+      </div>`);
     } else if (id === "pictures") {
-      body.innerHTML = `<p class="help">${pictureHint}</p>
+      body.insertAdjacentHTML("beforeend", `<p class="help">${pictureHint}</p>
         <div class="upload-row"><label class="control file-control" for="picture-input">일러스트 추가</label><input id="picture-input" class="visually-hidden" type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif"></div>
-        <div id="picture-settings" class="picture-settings"></div>`;
+        <div id="picture-settings" class="picture-settings"></div>`);
     } else {
       const input = document.createElement("textarea");
-      input.setAttribute("aria-label", `${name} 본문`);
-      input.placeholder = hint;
+      input.setAttribute("aria-label", `${sectionName(category)} 본문`);
+      input.placeholder = hint || "여기에 내용을 적어주세요.";
       input.maxLength = 20000;
       input.value = draft.text[id] || "";
       input.addEventListener("input", () => {
@@ -169,15 +208,65 @@ function buildSections() {
       });
       body.append(input);
     }
-    section.addEventListener("toggle", () => {
-      if (section.open && activePage !== id) {
+    summary.addEventListener("click", () => {
+      if (!section.open && activePage !== id) {
         activePage = id;
         drawPreview();
       }
     });
-    $("sections").append(section);
+    container.append(section);
   }
+  const options = [new Option("글", "text")];
+  for (const [id, label] of [["home", "메인 일러스트"], ["pictures", "사진 갤러리"]]) {
+    if (!draft.sections.some((section) => section.id === id)) options.push(new Option(label, id));
+  }
+  $("section-type").replaceChildren(...options);
+  $("section-type").hidden = options.length === 1;
   drawPictureSettings();
+  connectImageEditor();
+}
+
+function openSections() {
+  return new Set([...$("sections").querySelectorAll("details[open]")].map((section) => section.dataset.page));
+}
+
+function showCoverControls() {
+  if (!$("cover-position")) return;
+  $("cover-position").hidden = !draft.cover;
+  $("remove-cover").hidden = !draft.cover;
+  for (const key of ["x", "y", "zoom"]) $(`cover-${key}`).value = draft.coverPosition[key];
+}
+
+function paintCoverPosition(image) {
+  const { x, y, zoom } = draft.coverPosition;
+  image.style.setProperty("--cover-x", `${x}%`);
+  image.style.setProperty("--cover-y", `${y}%`);
+  image.style.setProperty("--cover-scale", zoom / 100);
+}
+
+function connectImageEditor() {
+  $("picture-input")?.addEventListener("change", (event) => { void importImages(event.target, false); });
+  if (!$("cover-input")) return;
+  $("cover-input").addEventListener("change", (event) => { void importImages(event.target, true); });
+  $("remove-cover").addEventListener("click", () => {
+    if (preparingImages) return;
+    draft.cover = "";
+    draft.coverPosition = { ...defaultCoverPosition };
+    showCoverControls();
+    $("cover-input").focus();
+    update("home");
+  });
+  for (const key of ["x", "y", "zoom"]) {
+    $(`cover-${key}`).addEventListener("input", (event) => {
+      draft.coverPosition[key] = event.target.valueAsNumber;
+      if (activePage !== "home") update("home");
+      else {
+        paintCoverPosition($("preview").querySelector(".profile-cover"));
+        void saveDraft();
+      }
+    });
+  }
+  showCoverControls();
 }
 
 async function importImages(input, isCover) {
@@ -185,28 +274,29 @@ async function importImages(input, isCover) {
   input.value = "";
   if (!files.length) return;
   preparingImages = true;
-  $("cover-input").disabled = true;
-  $("picture-input").disabled = true;
+  const uploadInputs = [$("cover-input"), $("picture-input")].filter(Boolean);
+  for (const field of uploadInputs) field.disabled = true;
   notice("이미지를 읽고 있어요.");
   const failures = [];
   try {
     for (const file of files) {
       try {
         const src = await readImage(file);
-        if (isCover) draft.cover = src;
-        else draft.pictures.push({ src, credit: "" });
+        if (isCover) {
+          draft.cover = src;
+          draft.coverPosition = { ...defaultCoverPosition };
+        } else draft.pictures.push({ src, credit: "" });
       } catch (error) {
         failures.push(error instanceof Error ? error.message : "이미지를 읽지 못했어요.");
       }
     }
-    $("remove-cover").hidden = !draft.cover;
+    showCoverControls();
     drawPictureSettings();
     update(isCover ? "home" : "pictures");
     notice(failures.length ? `${failures.length}개 이미지를 추가하지 못했어요. ${failures[0]}` : "");
   } finally {
     preparingImages = false;
-    $("cover-input").disabled = false;
-    $("picture-input").disabled = false;
+    for (const field of uploadInputs) field.disabled = false;
   }
 }
 
@@ -218,7 +308,7 @@ async function readAsset(path) {
 
 async function loadExportCSS() {
   const [css, font, legal] = await Promise.all([
-    readAsset("./site.css?v=2").then((response) => response.text()),
+    readAsset("./site.css?v=4").then((response) => response.text()),
     readAsset(fontPath).then((response) => response.blob()).then(dataURL),
     readAsset(legalPath).then((response) => response.text()),
   ]);
@@ -288,7 +378,21 @@ $("account-name").value = draft.account;
 $("theme-color").value = themeColor(draft.theme);
 document.documentElement.style.setProperty("--accent", $("theme-color").value);
 $("target").value = draft.target;
-$("remove-cover").hidden = !draft.cover;
+$("add-section").addEventListener("click", () => {
+  if (preparingImages) return;
+  const kind = $("section-type").value;
+  const special = defaultSections.find(({ id }) => id === kind);
+  const category = special ? { ...special } : { id: crypto.randomUUID(), name: "새 카테고리" };
+  const opened = openSections();
+  opened.add(category.id);
+  if (category.id === "home") draft.sections.unshift(category);
+  else draft.sections.push(category);
+  buildSections(opened);
+  const title = $("sections").querySelector(`[data-page="${category.id}"] input`);
+  title.focus();
+  title.select();
+  update(category.id);
+});
 $("account-name").addEventListener("input", (event) => { draft.account = event.target.value; update(); });
 $("theme-color").addEventListener("input", (event) => {
   draft.theme = themeColor(event.target.value);
@@ -296,14 +400,6 @@ $("theme-color").addEventListener("input", (event) => {
   void saveDraft();
 });
 $("target").addEventListener("input", (event) => { draft.target = event.target.value; void saveDraft(); });
-$("cover-input").addEventListener("change", (event) => { void importImages(event.target, true); });
-$("picture-input").addEventListener("change", (event) => { void importImages(event.target, false); });
-$("remove-cover").addEventListener("click", () => {
-  draft.cover = "";
-  $("remove-cover").hidden = true;
-  $("cover-input").focus();
-  update("home");
-});
 $("editor-fields").disabled = false;
 $("preview").removeAttribute("aria-busy");
 drawPreview();

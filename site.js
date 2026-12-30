@@ -1,7 +1,7 @@
 export const pictureHint = "여기에 일러스트를 업로드할 수 있습니다.";
 export const defaultTheme = "#586f9d";
 
-export const sections = [
+export const defaultSections = [
   { id: "home", name: "Home" },
   { id: "about", name: "About", hint: "여기에 성향을 적어주세요." },
   { id: "ng", name: "NG", hint: "여기에 주의 사항을 적어주세요." },
@@ -9,6 +9,12 @@ export const sections = [
   { id: "list", name: "List", hint: "여기에 리스트를 적어주세요." },
   { id: "pictures", name: "Pictures", hint: pictureHint },
 ];
+
+export const defaultCoverPosition = { x: 50, y: 50, zoom: 100 };
+
+export function sectionName(section) {
+  return section.name.trim() || defaultSections.find(({ id }) => id === section.id)?.name || "새 카테고리";
+}
 
 export function escapeHTML(value) {
   const entities = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -26,34 +32,38 @@ export function themeColor(value) {
 export function profileMarkup(draft, guidance = false) {
   const title = accountTitle(draft);
   const titleText = escapeHTML(title || (guidance ? "@username" : ""));
-  const cover = draft.cover ? `<img class="profile-cover" src="${escapeHTML(draft.cover)}" alt="메인 일러스트">` : "";
-  const tab = ({ id, name }) => `<button type="button" class="profile-tab${id === "home" ? " home-tab" : ""}" data-page="${id}" lang="en" aria-controls="page-${id}">${name}</button>`;
-  const [home, ...categories] = sections;
-  const gallery = draft.pictures.map(({ src, credit }, index) => {
+  const { x, y, zoom } = draft.coverPosition;
+  const cover = draft.cover ? `<img class="profile-cover" src="${escapeHTML(draft.cover)}" alt="메인 일러스트" draggable="false" style="--cover-x:${x}%;--cover-y:${y}%;--cover-scale:${zoom / 100}">` : "";
+  const tab = (section) => {
+    const { id } = section;
+    return `<button type="button" class="profile-tab${id === "home" ? " home-tab" : ""}" data-page="${id}" aria-controls="page-${id}">${escapeHTML(sectionName(section))}</button>`;
+  };
+  const home = draft.sections.find(({ id }) => id === "home");
+  const categories = draft.sections.filter(({ id }) => id !== "home");
+  const pictures = categories.find(({ id }) => id === "pictures");
+  const gallery = (pictures ? draft.pictures : []).map(({ src, credit }, index) => {
     const number = index + 1;
     return `<button type="button" class="picture-tile" data-credit="${escapeHTML(credit.trim())}" aria-label="일러스트 ${number} 크게 보기"><img src="${escapeHTML(src)}" alt="일러스트 ${number}" loading="lazy"></button>`;
   }).join("");
   const emptyGallery = guidance ? pictureHint : "등록된 일러스트가 없습니다.";
-  const panels = categories.map(({ id, name, hint }) => {
+  const panels = categories.map((section) => {
+    const { id, hint = "" } = section;
+    const name = escapeHTML(sectionName(section));
     const value = draft.text[id]?.trim() || "";
     const body = id === "pictures"
       ? (gallery ? `<div class="gallery">${gallery}</div>` : `<p class="profile-empty">${emptyGallery}</p>`)
       : `<p class="profile-copy${value ? "" : " profile-empty"}">${escapeHTML(value || (guidance ? hint : ""))}</p>`;
-    return `<section class="profile-panel" id="page-${id}" aria-labelledby="heading-${id}" hidden><h2 lang="en" id="heading-${id}">${name}</h2>${body}</section>`;
+    return `<section class="profile-panel" id="page-${id}" aria-labelledby="heading-${id}" hidden><h2 id="heading-${id}">${name}</h2>${body}</section>`;
   }).join("");
 
   return `<article class="profile-window" aria-label="${escapeHTML(title || "성향글")}">
     <header class="profile-title"><span class="window-icon" aria-hidden="true"></span><strong${title ? "" : ' class="account-placeholder"'}>${titleText}</strong><span class="window-marks" aria-hidden="true"><i>−</i><i>□</i><i>×</i></span></header>
-    <div class="profile-stage" data-view="home">
-      ${tab(home)}
-      <nav class="profile-tabs" aria-label="성향글 카테고리">${categories.map(tab).join("")}</nav>
-      <div class="profile-content">
-        <section class="profile-panel profile-home" id="page-home" aria-label="Home">${cover}</section>
-        ${panels}
-      </div>
+    <div class="profile-stage">
+      ${home ? `<section class="profile-panel profile-home" id="page-home" aria-label="${escapeHTML(sectionName(home))}" hidden>${cover}</section>${tab(home)}` : ""}
+      ${categories.length ? `<nav class="profile-tabs" aria-label="성향글 카테고리">${categories.map(tab).join("")}</nav><div class="profile-content">${panels}</div>` : ""}
     </div>
     <dialog class="picture-dialog" aria-label="일러스트 크게 보기">
-      <header><span lang="en">Pictures</span><form method="dialog"><button type="submit" aria-label="닫기" autofocus>×</button></form></header>
+      <header><span>${pictures ? escapeHTML(sectionName(pictures)) : ""}</span><form method="dialog"><button type="submit" aria-label="닫기" autofocus>×</button></form></header>
       <figure><img alt=""><figcaption hidden></figcaption></figure>
     </dialog>
   </article>`;
@@ -68,7 +78,7 @@ export function connectProfile(root, initialPage = "home", onSelect = () => {}) 
   const caption = dialog.querySelector("figcaption");
 
   function select(page) {
-    stage.dataset.view = page;
+    stage.dataset.view = page || "";
     for (const tab of tabs) {
       if (tab.dataset.page === page) tab.setAttribute("aria-current", "page");
       else tab.removeAttribute("aria-current");
@@ -92,7 +102,7 @@ export function connectProfile(root, initialPage = "home", onSelect = () => {}) 
   dialog.addEventListener("click", (event) => {
     if (event.target === dialog) dialog.close();
   });
-  select(initialPage);
+  select(tabs.find((tab) => tab.dataset.page === initialPage)?.dataset.page || tabs[0]?.dataset.page);
 }
 
 export function exportProfile(draft, css) {
