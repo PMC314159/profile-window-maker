@@ -7,7 +7,7 @@
   <title>성향글 메이커</title>
   <link rel="stylesheet" href="./site.css?v=6">
   <link rel="stylesheet" href="./maker.css?v=5">
-  <script type="module" src="./maker.js?v=6"></script>
+  <script type="module" src="./maker.js?v=7"></script>
 </head>
 <body>
   <main class="maker">
@@ -60,9 +60,9 @@
           <details class="destination">
             <summary>나루 게시 위치</summary>
             <div class="section-body">
-              <label for="target">폴더 이름</label>
-              <input id="target" value="profile" maxlength="40" pattern="[a-zA-Z0-9][a-zA-Z0-9_-]*" aria-describedby="target-help" autocomplete="off">
-              <p class="help" id="target-help">기본 링크는 내 주소 뒤에 /profile/이 붙어요. 비워 두면 첫 페이지에 게시해요.</p>
+              <label for="target">폴더 이름 (선택)</label>
+              <input id="target" maxlength="40" pattern="[a-zA-Z0-9][a-zA-Z0-9_\-]*" aria-describedby="target-help" autocomplete="off">
+              <p class="help" id="target-help">비워 두면 나루 사이트의 첫 페이지(index.html)에 게시해요.</p>
             </div>
           </details>
         </fieldset>

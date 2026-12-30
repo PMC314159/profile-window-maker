@@ -17,7 +17,7 @@ const starterList = [
   "화산귀환**당보**",
 ].join("\n");
 const draft = {
-  account: "", theme: defaultTheme, target: "profile", cover: "", text: { list: starterList }, pictures: [],
+  account: "", theme: defaultTheme, publishFolder: "", cover: "", text: { list: starterList }, pictures: [],
   sections: defaultSections.map((section) => ({ ...section })), coverPosition: { ...defaultCoverPosition }, menuLayout: "side",
 };
 const fontPath = "./assets/pixelify-sans.woff2";
@@ -64,8 +64,12 @@ async function restoreDraft() {
     });
     const saved = await transaction("readonly", (store) => store.get("current"));
     if (saved) {
-      const { title, account = title === "성향글" ? "" : (title || ""), text, ...fields } = saved;
-      Object.assign(draft, fields, { account, text: { ...draft.text, ...text } });
+      const {
+        title, account = title === "성향글" ? "" : (title || ""), text,
+        target: previousFolder, publishFolder = previousFolder === "profile" ? "" : (previousFolder || ""),
+        ...fields
+      } = saved;
+      Object.assign(draft, fields, { account, publishFolder, text: { ...draft.text, ...text } });
     }
     $("save-status").textContent = saved ? "이 브라우저에 저장됨" : "자동 저장";
   } catch {
@@ -347,7 +351,7 @@ function connectPublish(sdk) {
       return;
     }
     const folder = $("target");
-    const target = draft.target.trim();
+    const target = draft.publishFolder.trim();
     if (!/^(?:[a-zA-Z0-9][a-zA-Z0-9_-]{0,39})?$/.test(target)) {
       folder.closest("details").open = true;
       folder.focus();
@@ -382,7 +386,7 @@ connectImageEditor();
 $("account-name").value = draft.account;
 $("theme-color").value = themeColor(draft.theme);
 document.documentElement.style.setProperty("--accent", $("theme-color").value);
-$("target").value = draft.target;
+$("target").value = draft.publishFolder;
 $("menu-layout").value = draft.menuLayout;
 $("menu-layout").addEventListener("change", (event) => {
   draft.menuLayout = event.target.value;
@@ -409,7 +413,7 @@ $("theme-color").addEventListener("input", (event) => {
   document.documentElement.style.setProperty("--accent", draft.theme);
   void saveDraft();
 });
-$("target").addEventListener("input", (event) => { draft.target = event.target.value; void saveDraft(); });
+$("target").addEventListener("input", (event) => { draft.publishFolder = event.target.value; void saveDraft(); });
 $("editor-fields").disabled = false;
 $("preview").removeAttribute("aria-busy");
 drawPreview();
