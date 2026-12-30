@@ -1,14 +1,14 @@
-import { sections, pictureHint, profileMarkup, connectProfile, exportProfile } from "./site.js";
+import { sections, pictureHint, defaultTheme, themeColor, accountTitle, profileMarkup, connectProfile, exportProfile } from "./site.js?v=2";
 
 const $ = (id) => document.getElementById(id);
-const draft = { title: "성향글", target: "profile", cover: "", text: {}, pictures: [] };
+const draft = { account: "", theme: defaultTheme, target: "profile", cover: "", text: {}, pictures: [] };
 const fontPath = "./assets/pixelify-sans.woff2";
 const legalPath = "./assets/OFL-Pixelify-Sans.txt";
 const naruSDK = import("https://sdk.naru.pub/sdk/1.2.0/handoff.js").catch(() => null);
 const acceptedImages = /^image\/(jpeg|png|webp|gif)$/;
 let db;
 let revision = 0;
-let activePage = "about";
+let activePage = "home";
 let exportCSS;
 let preparingImages = false;
 
@@ -45,7 +45,10 @@ async function restoreDraft() {
       request.onerror = () => reject(request.error);
     });
     const saved = await transaction("readonly", (store) => store.get("current"));
-    if (saved) Object.assign(draft, saved);
+    if (saved) {
+      const { title, account = title === "성향글" ? "" : (title || ""), ...fields } = saved;
+      Object.assign(draft, fields, { account });
+    }
     $("save-status").textContent = saved ? "이 브라우저에 저장됨" : "자동 저장";
   } catch {
     $("save-status").textContent = "자동 저장을 사용할 수 없어요";
@@ -140,10 +143,17 @@ function drawPictureSettings() {
 function buildSections() {
   for (const { id, name, hint } of sections) {
     const section = document.createElement("details");
-    section.open = id === "about";
+    section.open = id === "home";
     section.innerHTML = `<summary lang="en">${name}</summary><div class="section-body"></div>`;
     const body = section.lastElementChild;
-    if (id === "pictures") {
+    if (id === "home") {
+      body.innerHTML = `<div class="cover-controls">
+        <span>메인 일러스트</span>
+        <div><label class="control file-control" for="cover-input">이미지 선택</label>
+          <input id="cover-input" type="file" class="visually-hidden" accept="image/jpeg,image/png,image/webp,image/gif">
+          <button type="button" id="remove-cover" class="text-control">제거</button></div>
+      </div>`;
+    } else if (id === "pictures") {
       body.innerHTML = `<p class="help">${pictureHint}</p>
         <div class="upload-row"><label class="control file-control" for="picture-input">일러스트 추가</label><input id="picture-input" class="visually-hidden" type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif"></div>
         <div id="picture-settings" class="picture-settings"></div>`;
@@ -191,7 +201,7 @@ async function importImages(input, isCover) {
     }
     $("remove-cover").hidden = !draft.cover;
     drawPictureSettings();
-    update(isCover ? activePage : "pictures");
+    update(isCover ? "home" : "pictures");
     notice(failures.length ? `${failures.length}개 이미지를 추가하지 못했어요. ${failures[0]}` : "");
   } finally {
     preparingImages = false;
@@ -208,7 +218,7 @@ async function readAsset(path) {
 
 async function loadExportCSS() {
   const [css, font, legal] = await Promise.all([
-    readAsset("./site.css").then((response) => response.text()),
+    readAsset("./site.css?v=2").then((response) => response.text()),
     readAsset(fontPath).then((response) => response.blob()).then(dataURL),
     readAsset(legalPath).then((response) => response.text()),
   ]);
@@ -257,7 +267,7 @@ function connectPublish(sdk) {
       notice("나루 창에서 로그인하고, 적용할 내용을 확인해 주세요.");
       const result = await sdk.propose({
         maker: "profile-window-maker",
-        title: draft.title.trim() || "성향글",
+        title: accountTitle(draft) || "Home",
         ...(target ? { target: `${target}/` } : {}),
         files: [{ path: "index.html", data: html }],
       });
@@ -274,10 +284,17 @@ function connectPublish(sdk) {
 const exportLoading = loadExportCSS().catch(() => null);
 await restoreDraft();
 buildSections();
-$("page-title").value = draft.title;
+$("account-name").value = draft.account;
+$("theme-color").value = themeColor(draft.theme);
+document.documentElement.style.setProperty("--accent", $("theme-color").value);
 $("target").value = draft.target;
 $("remove-cover").hidden = !draft.cover;
-$("page-title").addEventListener("input", (event) => { draft.title = event.target.value; update(); });
+$("account-name").addEventListener("input", (event) => { draft.account = event.target.value; update(); });
+$("theme-color").addEventListener("input", (event) => {
+  draft.theme = themeColor(event.target.value);
+  document.documentElement.style.setProperty("--accent", draft.theme);
+  void saveDraft();
+});
 $("target").addEventListener("input", (event) => { draft.target = event.target.value; void saveDraft(); });
 $("cover-input").addEventListener("change", (event) => { void importImages(event.target, true); });
 $("picture-input").addEventListener("change", (event) => { void importImages(event.target, false); });
@@ -285,7 +302,7 @@ $("remove-cover").addEventListener("click", () => {
   draft.cover = "";
   $("remove-cover").hidden = true;
   $("cover-input").focus();
-  update();
+  update("home");
 });
 $("editor-fields").disabled = false;
 $("preview").removeAttribute("aria-busy");

@@ -1,6 +1,8 @@
 export const pictureHint = "여기에 일러스트를 업로드할 수 있습니다.";
+export const defaultTheme = "#586f9d";
 
 export const sections = [
+  { id: "home", name: "Home" },
   { id: "about", name: "About", hint: "여기에 성향을 적어주세요." },
   { id: "ng", name: "NG", hint: "여기에 주의 사항을 적어주세요." },
   { id: "loves", name: "Loves", hint: "드림 또는 OC를 적어주세요." },
@@ -13,17 +15,26 @@ export function escapeHTML(value) {
   return value.replace(/[&<>"']/g, (character) => entities[character]);
 }
 
+export function accountTitle(draft) {
+  return draft.account.trim();
+}
+
+export function themeColor(value) {
+  return /^#[0-9a-f]{6}$/i.test(value) ? value : defaultTheme;
+}
+
 export function profileMarkup(draft, guidance = false) {
-  const title = escapeHTML(draft.title.trim() || "성향글");
-  const cover = draft.cover ? `<aside class="profile-sidebar"><img src="${escapeHTML(draft.cover)}" alt="프로필 표지"></aside>` : "";
-  const tabs = sections.map(({ id, name }) =>
-    `<button type="button" class="profile-tab" data-page="${id}" lang="en" aria-controls="page-${id}">${name}</button>`).join("");
+  const title = accountTitle(draft);
+  const titleText = escapeHTML(title || (guidance ? "@username" : ""));
+  const cover = draft.cover ? `<img class="profile-cover" src="${escapeHTML(draft.cover)}" alt="메인 일러스트">` : "";
+  const tab = ({ id, name }) => `<button type="button" class="profile-tab${id === "home" ? " home-tab" : ""}" data-page="${id}" lang="en" aria-controls="page-${id}">${name}</button>`;
+  const [home, ...categories] = sections;
   const gallery = draft.pictures.map(({ src, credit }, index) => {
     const number = index + 1;
     return `<button type="button" class="picture-tile" data-credit="${escapeHTML(credit.trim())}" aria-label="일러스트 ${number} 크게 보기"><img src="${escapeHTML(src)}" alt="일러스트 ${number}" loading="lazy"></button>`;
   }).join("");
   const emptyGallery = guidance ? pictureHint : "등록된 일러스트가 없습니다.";
-  const panels = sections.map(({ id, name, hint }) => {
+  const panels = categories.map(({ id, name, hint }) => {
     const value = draft.text[id]?.trim() || "";
     const body = id === "pictures"
       ? (gallery ? `<div class="gallery">${gallery}</div>` : `<p class="profile-empty">${emptyGallery}</p>`)
@@ -31,10 +42,16 @@ export function profileMarkup(draft, guidance = false) {
     return `<section class="profile-panel" id="page-${id}" aria-labelledby="heading-${id}" hidden><h2 lang="en" id="heading-${id}">${name}</h2>${body}</section>`;
   }).join("");
 
-  return `<article class="profile-window" aria-label="${title}">
-    <header class="profile-title"><span class="window-icon" aria-hidden="true"></span><strong>${title}</strong><span class="window-marks" aria-hidden="true"><i>−</i><i>□</i><i>×</i></span></header>
-    <nav class="profile-tabs" aria-label="성향글 카테고리">${tabs}</nav>
-    <div class="profile-body${cover ? " has-cover" : ""}">${cover}<div class="profile-content">${panels}</div></div>
+  return `<article class="profile-window" aria-label="${escapeHTML(title || "성향글")}">
+    <header class="profile-title"><span class="window-icon" aria-hidden="true"></span><strong${title ? "" : ' class="account-placeholder"'}>${titleText}</strong><span class="window-marks" aria-hidden="true"><i>−</i><i>□</i><i>×</i></span></header>
+    <div class="profile-stage" data-view="home">
+      ${tab(home)}
+      <nav class="profile-tabs" aria-label="성향글 카테고리">${categories.map(tab).join("")}</nav>
+      <div class="profile-content">
+        <section class="profile-panel profile-home" id="page-home" aria-label="Home">${cover}</section>
+        ${panels}
+      </div>
+    </div>
     <dialog class="picture-dialog" aria-label="일러스트 크게 보기">
       <header><span lang="en">Pictures</span><form method="dialog"><button type="submit" aria-label="닫기" autofocus>×</button></form></header>
       <figure><img alt=""><figcaption hidden></figcaption></figure>
@@ -42,7 +59,8 @@ export function profileMarkup(draft, guidance = false) {
   </article>`;
 }
 
-export function connectProfile(root, initialPage = "about", onSelect = () => {}) {
+export function connectProfile(root, initialPage = "home", onSelect = () => {}) {
+  const stage = root.querySelector(".profile-stage");
   const tabs = [...root.querySelectorAll(".profile-tab")];
   const panels = [...root.querySelectorAll(".profile-panel")];
   const dialog = root.querySelector(".picture-dialog");
@@ -50,6 +68,7 @@ export function connectProfile(root, initialPage = "about", onSelect = () => {})
   const caption = dialog.querySelector("figcaption");
 
   function select(page) {
+    stage.dataset.view = page;
     for (const tab of tabs) {
       if (tab.dataset.page === page) tab.setAttribute("aria-current", "page");
       else tab.removeAttribute("aria-current");
@@ -78,8 +97,8 @@ export function connectProfile(root, initialPage = "about", onSelect = () => {})
 
 export function exportProfile(draft, css) {
   return `<!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escapeHTML(draft.title.trim() || "성향글")}</title><style>${css}</style></head>
+<html lang="ko" style="--accent:${themeColor(draft.theme)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${escapeHTML(accountTitle(draft) || "Home")}</title><style>${css}</style></head>
 <body class="published"><main>${profileMarkup(draft)}</main>
 <script>(${connectProfile.toString()})(document.querySelector('.profile-window'));</script></body></html>`;
 }
