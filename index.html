@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#eef0e8">
+  <title>성향글 메이커</title>
+  <link rel="stylesheet" href="./site.css">
+  <link rel="stylesheet" href="./maker.css">
+  <script type="module" src="./maker.js"></script>
+</head>
+<body>
+  <main class="maker">
+    <header class="maker-header">
+      <h1><span class="window-icon" aria-hidden="true"></span>성향글 메이커</h1>
+      <div class="actions">
+        <button type="button" id="download" class="control" disabled>HTML 저장</button>
+        <button type="button" id="publish" class="control primary" disabled>나루에 띄우기 <span aria-hidden="true">↗</span></button>
+      </div>
+    </header>
+    <p id="notice" role="status" hidden></p>
+    <div class="workspace">
+      <aside class="editor" aria-labelledby="editor-title">
+        <header class="pane-header"><h2 id="editor-title">편집</h2><span id="save-status" aria-live="polite"></span></header>
+        <fieldset id="editor-fields" disabled>
+          <div class="settings">
+            <label for="page-title">페이지 이름</label>
+            <input id="page-title" maxlength="60" value="성향글">
+            <div class="cover-controls">
+              <span>표지 이미지</span>
+              <div>
+                <label class="control file-control" for="cover-input">이미지 선택</label>
+                <input id="cover-input" type="file" class="visually-hidden" accept="image/jpeg,image/png,image/webp,image/gif">
+                <button type="button" id="remove-cover" class="text-control">제거</button>
+              </div>
+            </div>
+          </div>
+          <div id="sections"></div>
+          <details class="destination">
+            <summary>나루 게시 위치</summary>
+            <div class="section-body">
+              <label for="target">폴더 이름</label>
+              <input id="target" value="profile" maxlength="40" pattern="[a-zA-Z0-9][a-zA-Z0-9_-]*" aria-describedby="target-help" autocomplete="off">
+              <p class="help" id="target-help">기본 링크는 내 주소 뒤에 /profile/이 붙어요. 비워 두면 첫 페이지에 게시해요.</p>
+            </div>
+          </details>
+        </fieldset>
+      </aside>
+      <section class="preview-pane" aria-labelledby="preview-title">
+        <header class="pane-header"><h2 id="preview-title">미리보기</h2></header>
+        <div id="preview" class="preview-canvas" aria-busy="true"></div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
